@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Remember</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --white:    #FFFDF9;
+    --cream:    #F7EFE0;
+    --cream2:   #F0E5CE;
+    --yellow:   #FFF3C4;
+    --yellow2:  #FFE898;
+    --pink:     #FFE4EC;
+    --pink2:    #FFCBDB;
+    --peach:    #FFE8D6;
+    --tan:      #DBBF96;
+    --brown-l:  #C9A47A;
+    --brown:    #8B6440;
+    --brown-d:  #4E3018;
+    --text:     #3A2410;
+    --text-mid: #6B4A28;
+    --text-s:   #9B7550;
+    --text-f:   #C4A07A;
+    --sidebar:  #F2E8D5;
+  }
+  html, body { height: 100%; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--cream); overflow: hidden; }
+  #root { height: 100%; }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--tan); border-radius: 3px; }
+  button { font-family: 'DM Sans', sans-serif; }
+  textarea, input { font-family: 'DM Sans', sans-serif; }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .fade { animation: fadeIn 0.4s ease both; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .pulse { animation: pulse 2.2s ease infinite; }
+  @keyframes flapOpen { from { transform: rotateX(0deg); } to { transform: rotateX(-180deg); } }
+  @keyframes letterRise { from { transform: translateY(60px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  .flap-open { animation: flapOpen 0.55s cubic-bezier(0.4,0,0.2,1) forwards; transform-origin: top center; }
+  .letter-rise { animation: letterRise 0.5s 0.35s cubic-bezier(0.4,0,0.2,1) both; }
+
+  .note-tape::before {
+    content:''; position:absolute; top:-11px; left:50%; transform:translateX(-50%);
+    width:46px; height:18px; background:rgba(255,255,255,0.65);
+    border-radius:2px; box-shadow:0 1px 3px rgba(0,0,0,0.08);
+  }
+  .note-pin::before {
+    content:''; position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+    width:13px; height:13px; background:#E07878;
+    border-radius:50%; box-shadow:0 2px 6px rgba(0,0,0,0.22), inset 0 -2px 3px rgba(0,0,0,0.12);
+    z-index:2;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+const ELEANOR = {
+  name: "Eleanor Marsh", age: 84, location: "Burlington, VT", avatar: "EM",
+  volunteer: "Sarah K.", callStreak: 23, totalCalls: 147, cognitiveScore: 82,
+  cognitiveNote: "Stable. Small increase in story repetition over the last two weeks.",
+  tags: ["loves gardening","3 grandchildren","was a nurse","husband Harold","New Orleans roots"],
+  memories: [
+    { id:1,  date:"Apr 18", bg:"var(--yellow)", text:"Harold's laugh filled every room like a radio. She smiled the whole time telling it.",             x:44,  y:68,  rotate:-2.1, style:"tape" },
+    { id:2,  date:"Apr 14", bg:"var(--pink)",   text:"Grew up on Magnolia Street, New Orleans. Beignets every Sunday morning.",                         x:272, y:50,  rotate:1.5,  style:"pin"  },
+    { id:3,  date:"Apr 10", bg:"var(--peach)",  text:"Ruth visited in '87 with baby James. Made her mother's bread pudding recipe.",                    x:508, y:82,  rotate:-1.0, style:"tape" },
+    { id:4,  date:"Apr 6",  bg:"var(--cream)",  text:"First woman hired at Burlington General in 1964. Wore a blue dress on her first day.",             x:144, y:268, rotate:2.3,  style:"pin"  },
+    { id:5,  date:"Mar 31", bg:"var(--yellow)", text:"Dahlias along the back fence, tomatoes by the shed. Her garden, forty years running.",             x:382, y:234, rotate:-0.8, style:"tape" },
+    { id:6,  date:"Mar 26", bg:"var(--pink)",   text:"Favorite song: La Vie en Rose. Harold hummed it while washing dishes.",                            x:618, y:172, rotate:1.9,  style:"pin"  },
+    { id:7,  date:"Mar 20", bg:"var(--peach)",  text:"Leo called last week. She says his voice sounds just like Harold's on the phone.",                  x:40,  y:418, rotate:-2.5, style:"tape" },
+    { id:8,  date:"Mar 15", bg:"var(--cream)",  text:"Delivered over 200 babies in 32 years of nursing. Every single one felt like a miracle.",          x:296, y:396, rotate:1.1,  style:"tape" },
+    { id:9,  date:"Mar 10", bg:"var(--yellow)", text:"Chamomile tea every evening at 7. Has done this since 1971.",                                      x:558, y:358, rotate:-1.6, style:"pin"  },
+  ],
+  letters: [
+    {
+      month:"April 2026",
+      preview:"This month Eleanor spoke often about spring. She remembers planting dahlias with Harold every May, right along the back fence...",
+      full:`Dear Ruth and Leo,
+
+This month your grandmother spoke often about spring. She remembers planting dahlias with Harold every May, right along the back fence. She says the trick is to plant them on a Thursday.
+
+She talked about you, Leo. She said your voice on the phone reminds her of your grandfather, and it made her so happy she had to sit down. She hopes you are eating well.
+
+Eleanor also shared something she hadn't mentioned before. In 1971 she delivered twins on Christmas Eve during a snowstorm. The mother named one of the boys Harold. Eleanor has kept that in her heart ever since.
+
+She sends her love.
+
+With warmth,
+Remember`
+    },
+    {
+      month:"March 2026",
+      preview:"Eleanor has been thinking about New Orleans. She described Magnolia Street in such detail you could almost smell the morning air...",
+      full:`Dear Ruth and Leo,
+
+Eleanor has been thinking about New Orleans lately. She described Magnolia Street in such detail you could almost smell the morning air. The beignets, the neighbor's piano, the street flooding every August and everyone moving furniture upstairs and laughing about it.
+
+She is proud of you both. She mentioned Ruth's work twice without being asked.
+
+She is doing well.
+
+With warmth,
+Remember`
+    }
+  ],
+  calls: [
+    { date:"Apr 22", duration:"18 min", mood:"warm",       topics:["planting dahlias","Leo's voice","the warm weather","front porch mornings","Harold's old coat"], newMemories:2, note:"She laughed three times. Mentioned her garden unprompted." },
+    { date:"Apr 20", duration:"24 min", mood:"reflective", topics:["Harold's hands","La Vie en Rose","the year 1964","her blue dress","Burlington in winter","a nurse named Jean"], newMemories:3, note:"Quieter today. Lots of pauses. Still present and warm." },
+    { date:"Apr 18", duration:"15 min", mood:"happy",      topics:["Ruth's visit","baby James","bread pudding","her mother's recipe","lemon trees in the yard"], newMemories:1, note:"Very cheerful. Told the bread pudding story with full detail." },
+    { date:"Apr 16", duration:"21 min", mood:"warm",       topics:["Burlington General 1964","her first patient","a Christmas Eve birth","twins","Dr. Amos","the smell of the ward"], newMemories:2, note:"These nursing memories feel sacred to her. She slowed down telling them." },
+    { date:"Apr 14", duration:"19 min", mood:"happy",      topics:["Magnolia Street","beignets on Sundays","Mrs. Thibodaux next door","the piano","summer flooding"], newMemories:3, note:"New Orleans stories always bring out her storyteller voice." },
+    { date:"Apr 12", duration:"16 min", mood:"reflective", topics:["Harold's last birthday","1998","the cake she made","James flying in","the photograph on the mantle"], newMemories:2, note:"A tender call. She said she still talks to Harold sometimes." },
+    { date:"Apr 10", duration:"22 min", mood:"warm",       topics:["the dahlia fence","tomato seedlings","what flowers mean","her neighbor Bette","the garden in October"], newMemories:2, note:"She described her garden like a living diary." },
+    { date:"Apr 8",  duration:"14 min", mood:"happy",      topics:["Leo's laugh","being a grandmother","James growing up","the first time she held him","her hands"], newMemories:1, note:"Lit up completely when talking about Leo." },
+  ]
+};
+
+// ---- ICONS ----
+const Ic = ({ n, s=16, c="currentColor" }) => {
+  const d = {
+    phone:   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 10.8 19.79 19.79 0 010 2.12 2 2 0 012 0h3a2 2 0 012 1.72c.127.96.361 1.9.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16z"/></svg>,
+    book:    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>,
+    mail:    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,14 22,4"/></svg>,
+    heart:   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>,
+    alert:   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+    pen:     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+    eraser:  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 20H7L3 16l11-11 6 6-2 2"/><path d="M6 18l12-12"/></svg>,
+    trash:   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>,
+    cursor:  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4l7 18 3-7 7-3z"/></svg>,
+    undo:    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>,
+    plus:    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+    x:       <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+    chevron: <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+    star:    <svg width={s} height={s} viewBox="0 0 24 24" fill={c} stroke="none"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>,
+    sparkle: <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.64 5.64l2.12 2.12M16.24 16.24l2.12 2.12M5.64 18.36l2.12-2.12M16.24 7.76l2.12-2.12"/></svg>,
+  };
+  return d[n] || null;
+};
+
+// ---- SIDEBAR ----
+const Sidebar = ({ active, setActive }) => {
+  const nav = [
+    { id:"home",    label:"Home",           icon:"heart" },
+    { id:"journal", label:"Memory Journal", icon:"book"  },
+    { id:"calls",   label:"Call Log",       icon:"phone" },
+    { id:"family",  label:"Family Letters", icon:"mail"  },
+  ];
+  return (
+    <aside style={{
+      width:220, height:"100vh", background:"var(--sidebar)",
+      display:"flex", flexDirection:"column", flexShrink:0,
+      borderRight:"1.5px solid var(--cream2)"
+    }}>
+      {/* Brand */}
+      <div style={{ padding:"26px 22px 20px", borderBottom:"1px solid var(--cream2)" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5 }}>
+          <span className="pulse" style={{
+            width:9, height:9, borderRadius:"50%",
+            background:"var(--brown)", flexShrink:0, display:"inline-block"
+          }}></span>
+          <span style={{
+            fontFamily:"Lora, serif", fontSize:19, fontWeight:600, color:"var(--text)",
+            letterSpacing:"-0.02em"
+          }}>Remember</span>
+        </div>
+        <div style={{ fontSize:10, color:"var(--text-s)", letterSpacing:"0.08em", textTransform:"uppercase", paddingLeft:17 }}>
+          Memory Companion
+        </div>
+      </div>
+
+      {/* Person */}
+      <div style={{ margin:"16px 14px", background:"var(--yellow)", border:"1.5px solid var(--yellow2)", borderRadius:12, padding:"14px" }}>
+        <div style={{ display:"flex", gap:10, alignItems:"center", marginBottom:10 }}>
+          <div style={{
+            width:40, height:40, borderRadius:"50%",
+            background:"linear-gradient(135deg, var(--brown-l), var(--tan))",
+            display:"flex", alignItems:"center", justifyContent:"center",
+            fontFamily:"Lora, serif", fontSize:13, color:"var(--white)", fontWeight:600, flexShrink:0
+          }}>EM</div>
+          <div>
+            <div style={{ fontSize:13, fontWeight:600, color:"var(--text)", lineHeight:1.2 }}>Eleanor Marsh</div>
+            <div style={{ fontSize:11, color:"var(--text-s)", marginTop:2 }}>Age 84, Burlington VT</div>
+          </div>
+        </div>
+        <div style={{ height:4, background:"rgba(0,0,0,0.07)", borderRadius:2, overflow:"hidden", marginBottom:5 }}>
+          <div style={{ width:"82%", height:"100%", background:"var(--brown)", borderRadius:2 }}></div>
+        </div>
+        <div style={{ fontSize:10, color:"var(--text-s)", display:"flex", justifyContent:"space-between" }}>
+          <span>Cognitive: 82/100</span><span>stable</span>
+        </div>
+      </div>
+
+      <nav style={{ flex:1, padding:"4px 10px" }}>
+        {nav.map(item => (
+          <button key={item.id} onClick={() => setActive(item.id)} style={{
+            width:"100%", display:"flex", alignItems:"center", gap:10,
+            padding:"10px 14px", borderRadius:9, border:"none", cursor:"pointer",
+            background: active===item.id ? "var(--white)" : "transparent",
+            color: active===item.id ? "var(--text)" : "var(--text-s)",
+            fontSize:13, fontWeight: active===item.id ? 600 : 400,
+            marginBottom:3, textAlign:"left", transition:"all 0.15s",
+            boxShadow: active===item.id ? "0 1px 6px rgba(0,0,0,0.07)" : "none"
+          }}>
+            <Ic n={item.icon} s={14} c={active===item.id ? "var(--brown)" : "var(--text-f)"} />
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* Volunteer */}
+      <div style={{ padding:"14px 20px 10px", borderTop:"1px solid var(--cream2)" }}>
+        <div style={{ fontSize:10, color:"var(--text-f)", textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Volunteer</div>
+        <div style={{ fontSize:13, fontWeight:600, color:"var(--text-mid)" }}>Sarah K.</div>
+        <div style={{ fontSize:11, color:"var(--text-s)", marginTop:2 }}>23-day streak</div>
+      </div>
+
+      {/* Tagline at bottom */}
+      <div style={{
+        padding:"12px 20px 18px", borderTop:"1px solid var(--cream2)",
+        fontFamily:"Lora, serif", fontStyle:"italic", fontSize:11,
+        color:"var(--text-f)", lineHeight:1.6
+      }}>
+        Every story deserves<br/>to be remembered.
+      </div>
+    </aside>
+  );
+};
+
+// ---- HOME ----
+const HomeScreen = ({ setActive }) => {
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <div style={{ display:"flex", flexDirection:"column", height:"100%", background:"var(--white)" }}>
+      {/* Header */}
+      <div style={{
+        background:"var(--pink)", borderBottom:"1.5px solid var(--pink2)",
+        padding:"20px 32px", display:"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0
+      }}>
+        <div>
+          <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:500, color:"var(--text)" }}>
+            Good morning, Sarah. <span style={{ fontStyle:"italic", color:"var(--brown)" }}>Eleanor is waiting.</span>
+          </div>
+          <div style={{ fontSize:12, color:"var(--text-s)", marginTop:3 }}>Last call 2 days ago · 23-day streak · keep it going</div>
+        </div>
+        <button style={{
+          display:"flex", alignItems:"center", gap:8, padding:"11px 24px",
+          background:"var(--brown)", color:"var(--white)", border:"none", borderRadius:9,
+          fontSize:13, fontWeight:600, cursor:"pointer", boxShadow:"0 2px 12px rgba(139,100,64,0.35)"
+        }}>
+          <Ic n="phone" s={14} c="var(--white)" />
+          Call Eleanor now
+        </button>
+      </div>
+
+      {/* Body: fills 100% height */}
+      <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gridTemplateRows:"1fr 1fr 1fr", gap:0, overflow:"hidden" }}>
+
+        {/* Stat: calls */}
+        <div style={{ background:"var(--yellow)", borderRight:"1.5px solid var(--yellow2)", borderBottom:"1.5px solid var(--yellow2)", padding:"28px 30px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+          <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700 }}>Total calls</div>
+          <div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:52, fontWeight:500, color:"var(--text)", lineHeight:1 }}>147</div>
+            <div style={{ fontSize:12, color:"var(--text-s)", marginTop:6 }}>since January 2026</div>
+          </div>
+        </div>
+
+        {/* Stat: memories */}
+        <div style={{ background:"var(--pink)", borderRight:"1.5px solid var(--pink2)", borderBottom:"1.5px solid var(--pink2)", padding:"28px 30px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+          <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700 }}>Memories saved</div>
+          <div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:52, fontWeight:500, color:"var(--text)", lineHeight:1 }}>99+</div>
+            <div style={{ fontSize:12, color:"var(--text-s)", marginTop:6 }}>and growing every call</div>
+          </div>
+        </div>
+
+        {/* Stat: streak */}
+        <div style={{ background:"var(--peach)", borderBottom:"1.5px solid #F5C8A8", padding:"28px 30px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+          <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700 }}>Day streak</div>
+          <div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:52, fontWeight:500, color:"var(--text)", lineHeight:1 }}>23</div>
+            <div style={{ fontSize:12, color:"var(--text-s)", marginTop:6 }}>don't break it, Sarah</div>
+          </div>
+        </div>
+
+        {/* Today's prompt - spans 2 cols */}
+        <div style={{ gridColumn:"1/3", background:"var(--cream)", borderRight:"1.5px solid var(--cream2)", borderBottom:"1.5px solid var(--cream2)", padding:"28px 32px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+          <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.1em", color:"var(--brown)", fontWeight:700, marginBottom:14 }}>Today's conversation prompt</div>
+          <div style={{ fontFamily:"Lora, serif", fontSize:20, color:"var(--text)", lineHeight:1.65, fontStyle:"italic", flex:1, display:"flex", alignItems:"center" }}>
+            "You mentioned Ruth visited in 1987 with baby James. What was that summer like for you?"
+          </div>
+          <div style={{ fontSize:11, color:"var(--text-f)", marginTop:12 }}>Drawn from memories on Mar 31 and Apr 10</div>
+        </div>
+
+        {/* Gentle signal */}
+        <div style={{ background:"var(--yellow)", borderBottom:"1.5px solid var(--yellow2)", padding:"24px 26px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700 }}>Gentle signal</div>
+            <Ic n="alert" s={14} c="var(--brown)" />
+          </div>
+          <div style={{ fontFamily:"Lora, serif", fontSize:13, color:"var(--text)", lineHeight:1.7, fontStyle:"italic", flex:1, marginTop:12 }}>
+            Stable. Small increase in story repetition over the last two weeks. Worth noting, not worrying.
+          </div>
+        </div>
+
+        {/* Tags */}
+        <div style={{ background:"var(--white)", borderRight:"1.5px solid var(--cream2)", padding:"24px 28px", display:"flex", flexDirection:"column" }}>
+          <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700, marginBottom:14 }}>She loves to talk about</div>
+          <div style={{ display:"flex", gap:7, flexWrap:"wrap", flex:1, alignContent:"flex-start" }}>
+            {["gardening","Harold","grandkids","nursing","New Orleans","dahlias","bread pudding","music"].map((t,i) => (
+              <span key={i} style={{
+                background:"var(--yellow)", border:"1px solid var(--yellow2)",
+                borderRadius:20, padding:"5px 12px", fontSize:11, color:"var(--text-mid)",
+                fontFamily:"Lora, serif", fontStyle:"italic"
+              }}>{t}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Nav: Journal */}
+        <button onClick={() => setActive("journal")} style={{
+          background:"var(--cream)", borderRight:"1.5px solid var(--cream2)", border:"none",
+          padding:"24px 28px", textAlign:"left", cursor:"pointer",
+          display:"flex", flexDirection:"column", justifyContent:"space-between"
+        }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <Ic n="book" s={20} c="var(--brown)" />
+            <Ic n="chevron" s={14} c="var(--text-f)" />
+          </div>
+          <div>
+            <div style={{ fontSize:15, fontWeight:700, color:"var(--text)", marginBottom:4 }}>Memory Journal</div>
+            <div style={{ fontSize:12, color:"var(--text-s)" }}>Eleanor's life story, growing every day</div>
+          </div>
+        </button>
+
+        {/* Nav: Calls */}
+        <button onClick={() => setActive("calls")} style={{
+          background:"var(--peach)", borderRight:"1.5px solid #F5C8A8", border:"none",
+          padding:"24px 28px", textAlign:"left", cursor:"pointer",
+          display:"flex", flexDirection:"column", justifyContent:"space-between"
+        }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <Ic n="phone" s={20} c="var(--brown)" />
+            <Ic n="chevron" s={14} c="var(--text-f)" />
+          </div>
+          <div>
+            <div style={{ fontSize:15, fontWeight:700, color:"var(--text)", marginBottom:4 }}>Call Log</div>
+            <div style={{ fontSize:12, color:"var(--text-s)" }}>8 recent conversations</div>
+          </div>
+        </button>
+
+        {/* Nav: Letters */}
+        <button onClick={() => setActive("family")} style={{
+          background:"var(--pink)", border:"none",
+          padding:"24px 28px", textAlign:"left", cursor:"pointer",
+          display:"flex", flexDirection:"column", justifyContent:"space-between"
+        }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <Ic n="mail" s={20} c="var(--brown)" />
+            <Ic n="chevron" s={14} c="var(--text-f)" />
+          </div>
+          <div>
+            <div style={{ fontSize:15, fontWeight:700, color:"var(--text)", marginBottom:4 }}>Family Letters</div>
+            <div style={{ fontSize:12, color:"var(--text-s)" }}>April letter ready to send</div>
+          </div>
+        </button>
+
+      </div>
+    </div>
+  );
+};
+
+// ---- JOURNAL WHITEBOARD ----
+const JournalScreen = ({ person }) => {
+  const canvasRef = useRef(null);
+  const boardRef  = useRef(null);
+  const [tool, setTool]             = useState("select");
+  const [penColor, setPenColor]     = useState("#8B6440");
+  const [penSize, setPenSize]       = useState(3);
+  const [isDrawing, setIsDrawing]   = useState(false);
+  const [paths, setPaths]           = useState([]);
+  const [currentPath, setCurrentPath] = useState(null);
+  const [notes, setNotes]           = useState(person.memories);
+  const [dragging, setDragging]     = useState(null);
+  const [dragOffset, setDragOffset] = useState({ x:0, y:0 });
+  const [fullNote, setFullNote]     = useState(null);
+  const [showAdd, setShowAdd]       = useState(false);
+  const [newText, setNewText]       = useState("");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const all = currentPath ? [...paths, currentPath] : paths;
+    all.forEach(p => {
+      if (p.points.length < 2) return;
+      ctx.beginPath(); ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.moveTo(p.points[0].x, p.points[0].y);
+      p.points.forEach(pt => ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+    });
+  }, [paths, currentPath]);
+
+  const getPos = (e, el) => {
+    const r = el.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const onCanvasDown = e => {
+    if (tool==="select") return;
+    setIsDrawing(true);
+    const pos = getPos(e, canvasRef.current);
+    setCurrentPath({ color: tool==="eraser" ? "#F7EFE0" : penColor, size: tool==="eraser" ? 22 : penSize, points:[pos] });
+  };
+
+  const onBoardMove = e => {
+    if (dragging !== null) {
+      const r = boardRef.current.getBoundingClientRect();
+      setNotes(prev => prev.map(n => n.id===dragging ? { ...n, x:e.clientX-r.left-dragOffset.x, y:e.clientY-r.top-dragOffset.y } : n));
+    }
+    if (isDrawing && currentPath) {
+      const pos = getPos(e, canvasRef.current);
+      setCurrentPath(prev => ({ ...prev, points:[...prev.points, pos] }));
+    }
+  };
+
+  const onBoardUp = () => {
+    setDragging(null);
+    if (isDrawing && currentPath) {
+      setPaths(p => [...p, currentPath]);
+      setCurrentPath(null);
+      setIsDrawing(false);
+    }
+  };
+
+  const startDrag = (e, id) => {
+    if (tool !== "select") return;
+    e.stopPropagation();
+    const note = notes.find(n => n.id===id);
+    const r = boardRef.current.getBoundingClientRect();
+    setDragging(id);
+    setDragOffset({ x:e.clientX-r.left-note.x, y:e.clientY-r.top-note.y });
+  };
+
+  const addNote = () => {
+    if (!newText.trim()) return;
+    const bgs = ["var(--yellow)","var(--pink)","var(--peach)","var(--cream)"];
+    const styles = ["tape","pin"];
+    setNotes(prev => [...prev, {
+      id:Date.now(), date:"Just now",
+      bg:bgs[Math.floor(Math.random()*bgs.length)],
+      text:newText,
+      x:160+Math.random()*300, y:180+Math.random()*100,
+      rotate:(Math.random()-0.5)*4,
+      style:styles[Math.floor(Math.random()*2)]
+    }]);
+    setNewText(""); setShowAdd(false);
+  };
+
+  const penColors = ["#3A2410","#8B6440","#C9A47A","#C05050","#507850","#4A6890","#A04880"];
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", height:"100%" }}>
+      {/* Toolbar */}
+      <div style={{
+        background:"var(--white)", borderBottom:"1.5px solid var(--cream2)",
+        padding:"10px 20px", display:"flex", alignItems:"center", gap:12, flexShrink:0
+      }}>
+        <span style={{ fontFamily:"Lora, serif", fontSize:15, fontWeight:600, color:"var(--text)", marginRight:4 }}>
+          Eleanor's Memory Board
+        </span>
+        <div style={{ width:1, height:18, background:"var(--cream2)" }}></div>
+        <span style={{ fontSize:11, color:"var(--text-f)" }}>{notes.length} memories pinned</span>
+        <div style={{ width:1, height:18, background:"var(--cream2)" }}></div>
+
+        {[
+          { id:"select", icon:"cursor", tip:"Move notes" },
+          { id:"pen",    icon:"pen",    tip:"Draw" },
+          { id:"eraser", icon:"eraser", tip:"Erase" },
+        ].map(t => (
+          <button key={t.id} onClick={() => setTool(t.id)} title={t.tip} style={{
+            width:32, height:32, borderRadius:7, border:"none",
+            background: tool===t.id ? "var(--yellow)" : "transparent",
+            cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center",
+            outline: tool===t.id ? "1.5px solid var(--yellow2)" : "none",
+            color: tool===t.id ? "var(--brown)" : "var(--text-f)"
+          }}>
+            <Ic n={t.icon} s={14} c={tool===t.id ? "var(--brown)" : "var(--text-f)"} />
+          </button>
+        ))}
+
+        {tool==="pen" && (
+          <>
+            <div style={{ width:1, height:18, background:"var(--cream2)" }}></div>
+            {penColors.map(c => (
+              <button key={c} onClick={() => setPenColor(c)} style={{
+                width:18, height:18, borderRadius:"50%", background:c, border:"none",
+                outline: penColor===c ? "2.5px solid var(--brown)" : "2px solid transparent",
+                outlineOffset:1, cursor:"pointer"
+              }}></button>
+            ))}
+            <input type="range" min={1} max={14} value={penSize} onChange={e => setPenSize(+e.target.value)}
+              style={{ width:64, accentColor:"var(--brown)" }} />
+          </>
+        )}
+
+        <div style={{ marginLeft:"auto", display:"flex", gap:8 }}>
+          <button onClick={() => setPaths(p => p.slice(0,-1))} title="Undo" style={{
+            width:30, height:30, borderRadius:6, border:"none", background:"transparent",
+            cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center"
+          }}><Ic n="undo" s={13} c="var(--text-f)" /></button>
+          <button onClick={() => setPaths([])} title="Clear drawings" style={{
+            width:30, height:30, borderRadius:6, border:"none", background:"transparent",
+            cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center"
+          }}><Ic n="trash" s={13} c="var(--text-f)" /></button>
+          <div style={{ width:1, height:20, background:"var(--cream2)", alignSelf:"center" }}></div>
+          <button onClick={() => setShowAdd(true)} style={{
+            display:"flex", alignItems:"center", gap:6, padding:"6px 16px",
+            background:"var(--brown)", color:"var(--white)", border:"none",
+            borderRadius:7, fontSize:12, fontWeight:600, cursor:"pointer"
+          }}>
+            <Ic n="plus" s={12} c="var(--white)" />
+            Add memory
+          </button>
+        </div>
+      </div>
+
+      {/* Board */}
+      <div
+        ref={boardRef}
+        style={{
+          flex:1, position:"relative", overflow:"hidden",
+          background:"var(--cream)",
+          cursor: tool==="select" ? (dragging?"grabbing":"default") : tool==="pen" ? "crosshair" : "cell"
+        }}
+        onMouseMove={onBoardMove}
+        onMouseUp={onBoardUp}
+        onMouseLeave={onBoardUp}
+      >
+        {/* Lined paper background */}
+        <svg style={{ position:"absolute", inset:0, width:"100%", height:"100%", opacity:1, pointerEvents:"none" }}>
+          <defs>
+            <pattern id="lines" x="0" y="0" width="100%" height="32" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="31.5" x2="10000" y2="31.5" stroke="var(--cream2)" strokeWidth="1"/>
+            </pattern>
+            <pattern id="dots" x="0" y="0" width="32" height="32" patternUnits="userSpaceOnUse">
+              <circle cx="16" cy="16" r="1" fill="var(--tan)" opacity="0.25"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#lines)"/>
+          <rect width="100%" height="100%" fill="url(#dots)"/>
+        </svg>
+
+        {/* Decorative doodles - hand-drawn feel */}
+        <svg style={{ position:"absolute", inset:0, width:"100%", height:"100%", pointerEvents:"none", opacity:0.18 }}>
+          {/* Arrow */}
+          <path d="M 230 180 Q 260 155 285 170" stroke="var(--brown)" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+          <path d="M 278 162 L 285 170 L 275 174" stroke="var(--brown)" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+          {/* Bracket */}
+          <path d="M 480 210 L 468 210 L 468 310 L 480 310" stroke="var(--brown)" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+          {/* Star doodle */}
+          <path d="M 720 130 l 6 14 l 14 2 l -10 10 l 3 14 l -13 -7 l -13 7 l 3 -14 l -10 -10 l 14 -2 z" stroke="var(--brown-l)" strokeWidth="1" fill="none"/>
+          {/* Wavy underline */}
+          <path d="M 50 540 Q 70 533 90 540 Q 110 547 130 540 Q 150 533 170 540" stroke="var(--brown-l)" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+        </svg>
+
+        {/* Canvas */}
+        <canvas ref={canvasRef} width={1400} height={800} style={{
+          position:"absolute", top:0, left:0, width:"100%", height:"100%",
+          pointerEvents: tool==="pen"||tool==="eraser" ? "auto" : "none"
+        }} onMouseDown={onCanvasDown}/>
+
+        {/* Memory notes */}
+        {notes.map(note => (
+          <div
+            key={note.id}
+            onMouseDown={e => startDrag(e, note.id)}
+            onClick={() => { if (tool==="select" && dragging===null) setFullNote(note); }}
+            className={note.style==="tape" ? "note-tape" : "note-pin"}
+            style={{
+              position:"absolute", left:note.x, top:note.y,
+              width:180, padding:"16px 14px 14px",
+              background: note.bg || note.color || "var(--yellow)",
+              borderRadius:2,
+              boxShadow:"0 4px 18px rgba(58,36,16,0.14), 0 1px 3px rgba(58,36,16,0.1)",
+              transform:`rotate(${note.rotate}deg)`,
+              cursor: tool==="select" ? (dragging===note.id ? "grabbing":"grab") : "default",
+              userSelect:"none",
+              pointerEvents: tool==="pen"||tool==="eraser" ? "none" : "auto",
+              zIndex: dragging===note.id ? 100 : 1,
+              transition: dragging===note.id ? "none" : "box-shadow 0.15s"
+            }}
+          >
+            <div style={{ fontSize:9, color:"var(--text-s)", marginBottom:6, textTransform:"uppercase", letterSpacing:"0.06em" }}>{note.date}</div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:12, color:"var(--text)", lineHeight:1.7 }}>
+              {note.text.length > 90 ? note.text.slice(0,90)+"..." : note.text}
+            </div>
+          </div>
+        ))}
+
+        {/* Board label */}
+        <div style={{
+          position:"absolute", bottom:14, right:18, fontFamily:"Lora, serif", fontStyle:"italic",
+          fontSize:11, color:"var(--text-f)", pointerEvents:"none", userSelect:"none"
+        }}>Every story deserves to be remembered.</div>
+
+        {/* Add note popup */}
+        {showAdd && (
+          <div style={{
+            position:"absolute", top:"50%", left:"50%", transform:"translate(-50%,-50%)",
+            width:230, background:"var(--yellow)", borderRadius:3, padding:"20px 18px",
+            boxShadow:"0 16px 48px rgba(58,36,16,0.18)", zIndex:300
+          }}>
+            <div style={{ fontSize:10, color:"var(--text-mid)", textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:10 }}>New memory note</div>
+            <textarea autoFocus value={newText} onChange={e => setNewText(e.target.value)}
+              placeholder="Write what she said..."
+              style={{
+                width:"100%", minHeight:88, background:"transparent", border:"none", outline:"none",
+                fontFamily:"Lora, serif", fontSize:13, color:"var(--text)", lineHeight:1.7, resize:"none"
+              }}/>
+            <div style={{ display:"flex", gap:8, marginTop:10 }}>
+              <button onClick={addNote} style={{
+                flex:1, padding:"8px", background:"var(--brown)", color:"var(--white)",
+                border:"none", borderRadius:5, fontSize:12, cursor:"pointer", fontWeight:600
+              }}>Pin it</button>
+              <button onClick={() => { setShowAdd(false); setNewText(""); }} style={{
+                flex:1, padding:"8px", background:"transparent", color:"var(--text-s)",
+                border:"1px solid var(--tan)", borderRadius:5, fontSize:12, cursor:"pointer"
+              }}>Cancel</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Full note overlay */}
+      {fullNote && (
+        <div onClick={() => setFullNote(null)} style={{
+          position:"fixed", inset:0, background:"rgba(58,36,16,0.3)", zIndex:500,
+          display:"flex", alignItems:"center", justifyContent:"center"
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            background: fullNote.bg || fullNote.color || "var(--yellow)",
+            borderRadius:3, padding:"36px 40px", maxWidth:360,
+            boxShadow:"0 32px 80px rgba(58,36,16,0.25)"
+          }}>
+            <div style={{ fontSize:10, color:"var(--text-s)", textTransform:"uppercase", letterSpacing:"0.07em", marginBottom:12 }}>
+              Memory from {fullNote.date}
+            </div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:16, color:"var(--text)", lineHeight:1.85 }}>{fullNote.text}</div>
+            <button onClick={() => setFullNote(null)} style={{
+              marginTop:24, background:"var(--brown)", color:"var(--white)", border:"none",
+              borderRadius:6, padding:"8px 18px", fontSize:12, cursor:"pointer"
+            }}>Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ---- CALLS ----
+const CallsScreen = ({ person }) => {
+  const [sel, setSel] = useState(0);
+  const call = person.calls[sel];
+  const moodColor = { warm:"#E8923C", reflective:"#7A9AAA", happy:"#6FAA6A" };
+  const moodBg    = { warm:"var(--peach)", reflective:"#E8F0F4", happy:"#E8F4E8" };
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", height:"100%", background:"var(--white)" }}>
+      <div style={{
+        background:"var(--peach)", borderBottom:"1.5px solid #F5C8A8",
+        padding:"18px 28px", flexShrink:0
+      }}>
+        <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:500, color:"var(--text)" }}>Call Log</div>
+        <div style={{ fontSize:12, color:"var(--text-s)", marginTop:2 }}>{person.calls.length} recent conversations with Eleanor</div>
+      </div>
+
+      <div style={{ flex:1, display:"grid", gridTemplateColumns:"280px 1fr", overflow:"hidden" }}>
+        {/* List */}
+        <div style={{ borderRight:"1.5px solid var(--cream2)", overflowY:"auto", background:"var(--cream)" }}>
+          {person.calls.map((c, i) => (
+            <button key={i} onClick={() => setSel(i)} style={{
+              width:"100%", textAlign:"left", padding:"16px 18px",
+              border:"none", borderBottom:"1px solid var(--cream2)",
+              background: sel===i ? "var(--white)" : "transparent",
+              cursor:"pointer", transition:"background 0.15s"
+            }}>
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:5 }}>
+                <span style={{ fontSize:13, fontWeight:700, color:"var(--text)" }}>{c.date}</span>
+                <span style={{
+                  display:"flex", alignItems:"center", gap:5,
+                  fontSize:10, color:moodColor[c.mood], fontWeight:600, textTransform:"uppercase", letterSpacing:"0.05em"
+                }}>
+                  <span style={{ width:7, height:7, borderRadius:"50%", background:moodColor[c.mood], display:"inline-block" }}></span>
+                  {c.mood}
+                </span>
+              </div>
+              <div style={{ fontSize:11, color:"var(--text-s)", marginBottom:7 }}>{c.duration} · {c.newMemories} {c.newMemories===1?"memory":"memories"} added</div>
+              <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+                {c.topics.slice(0,3).map((t,j) => (
+                  <span key={j} style={{
+                    background:"var(--yellow)", borderRadius:10, padding:"2px 8px",
+                    fontSize:10, color:"var(--text-mid)", fontFamily:"Lora, serif", fontStyle:"italic"
+                  }}>{t}</span>
+                ))}
+                {c.topics.length > 3 && <span style={{ fontSize:10, color:"var(--text-f)" }}>+{c.topics.length-3}</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Detail */}
+        <div style={{ display:"flex", flexDirection:"column", height:"100%", overflow:"hidden" }}>
+          {/* Top: date + mood */}
+          <div style={{
+            background: moodBg[call.mood], borderBottom:"1.5px solid var(--cream2)",
+            padding:"22px 28px", flexShrink:0
+          }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div>
+                <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:500, color:"var(--text)" }}>{call.date}</div>
+                <div style={{ fontSize:12, color:"var(--text-s)", marginTop:3 }}>{call.duration} conversation</div>
+              </div>
+              <div style={{
+                background:"white", border:`1.5px solid ${moodColor[call.mood]}`,
+                borderRadius:20, padding:"5px 16px", fontSize:12, color:moodColor[call.mood], fontWeight:700
+              }}>{call.newMemories} new {call.newMemories===1?"memory":"memories"}</div>
+            </div>
+          </div>
+
+          {/* Topics */}
+          <div style={{ padding:"22px 28px 18px", borderBottom:"1.5px solid var(--cream2)", flexShrink:0 }}>
+            <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--text-f)", fontWeight:700, marginBottom:12 }}>Topics covered</div>
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+              {call.topics.map((t,i) => (
+                <span key={i} style={{
+                  background:"var(--pink)", border:"1.5px solid var(--pink2)",
+                  borderRadius:20, padding:"6px 16px", fontSize:12, color:"var(--text-mid)",
+                  fontFamily:"Lora, serif", fontStyle:"italic"
+                }}>{t}</span>
+              ))}
+            </div>
+          </div>
+
+          {/* Volunteer note - fills rest */}
+          <div style={{ flex:1, padding:"22px 28px", display:"flex", flexDirection:"column" }}>
+            <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--text-f)", fontWeight:700, marginBottom:12 }}>Volunteer note</div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:16, color:"var(--text)", lineHeight:1.85, fontStyle:"italic", flex:1 }}>
+              "{call.note}"
+            </div>
+            <div style={{
+              marginTop:"auto", paddingTop:20, borderTop:"1.5px solid var(--cream2)",
+              background:"var(--yellow)", margin:"auto -28px -22px", padding:"18px 28px"
+            }}>
+              <div style={{ fontSize:10, textTransform:"uppercase", letterSpacing:"0.09em", color:"var(--brown)", fontWeight:700, marginBottom:8 }}>For next time</div>
+              <div style={{ fontFamily:"Lora, serif", fontSize:14, color:"var(--text)", lineHeight:1.7, fontStyle:"italic" }}>
+                Ask Eleanor more about her early nursing years. She comes most alive when those stories come up.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---- HANDDRAWN DOODLES ----
+const Doodles = () => (
+  <svg width="100%" height="80" viewBox="0 0 400 80" fill="none" style={{ display:"block" }}>
+    {/* flower left */}
+    <circle cx="30" cy="40" r="5" fill="#FFB3C6" opacity="0.7"/>
+    <circle cx="30" cy="28" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="30" cy="52" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="19" cy="34" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="41" cy="34" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="19" cy="46" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="41" cy="46" r="4" fill="#FFB3C6" opacity="0.6"/>
+    <circle cx="30" cy="40" r="6" fill="#FFF3C4" opacity="0.9"/>
+    <line x1="30" y1="55" x2="30" y2="75" stroke="#8B6440" strokeWidth="1.5" strokeLinecap="round"/>
+    <path d="M30 65 Q20 58 22 52" stroke="#8B6440" strokeWidth="1.2" fill="none" strokeLinecap="round"/>
+
+    {/* small heart */}
+    <path d="M80 35 C80 32 76 29 73 32 C70 29 66 32 66 35 C66 40 73 46 73 46 C73 46 80 40 80 35z" fill="#FFCBDB" opacity="0.8"/>
+
+    {/* wavy line */}
+    <path d="M100 42 Q110 36 120 42 Q130 48 140 42 Q150 36 160 42 Q170 48 180 42" stroke="#C9A47A" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+
+    {/* tiny star */}
+    <path d="M210 38 l3 7 l7 1 l-5 5 l1 7 l-6-3 l-6 3 l1-7 l-5-5 l7-1z" fill="#FFE898" stroke="#C9A47A" strokeWidth="0.8"/>
+
+    {/* flower right */}
+    <circle cx="370" cy="40" r="5" fill="#B8D4B8" opacity="0.7"/>
+    <circle cx="370" cy="28" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="370" cy="52" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="359" cy="34" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="381" cy="34" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="359" cy="46" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="381" cy="46" r="4" fill="#B8D4B8" opacity="0.6"/>
+    <circle cx="370" cy="40" r="6" fill="#FFF3C4" opacity="0.9"/>
+    <line x1="370" y1="55" x2="370" y2="75" stroke="#8B6440" strokeWidth="1.5" strokeLinecap="round"/>
+
+    {/* dots trail */}
+    {[250,262,274,286,298,310,322,334,346].map((x,i) => (
+      <circle key={i} cx={x} cy={42} r={i%3===0?2:1.2} fill="#C9A47A" opacity={0.4}/>
+    ))}
+  </svg>
+);
+
+// Envelope card component
+const EnvelopeCard = ({ letter, index, onClick }) => {
+  const [hovered, setHovered] = useState(false);
+  const colors = [
+    { body:"#FFF3C4", flap:"#FFE898", liner:"#FFFDF9", border:"#E8D070" },
+    { body:"#FFE4EC", flap:"#FFCBDB", liner:"#FFFDF9", border:"#E8A0B8" },
+    { body:"#FFE8D6", flap:"#F5C8A8", liner:"#FFFDF9", border:"#D4A070" },
+  ];
+  const c = colors[index % colors.length];
+
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        cursor:"pointer", position:"relative",
+        transition:"transform 0.2s ease",
+        transform: hovered ? "translateY(-4px)" : "none"
+      }}
+    >
+      {/* Envelope body */}
+      <div style={{
+        background:c.body, border:`1.5px solid ${c.border}`,
+        borderRadius:"4px 4px 8px 8px", position:"relative", overflow:"visible",
+        boxShadow: hovered ? "0 12px 32px rgba(58,36,16,0.15)" : "0 4px 16px rgba(58,36,16,0.08)"
+      }}>
+        {/* Envelope flap (triangle) */}
+        <div style={{ position:"relative", height:0, overflow:"visible", zIndex:2 }}>
+          <svg width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none"
+            style={{ position:"absolute", top:-1, left:0, display:"block" }}>
+            <polygon points="0,0 300,0 150,65" fill={c.flap} stroke={c.border} strokeWidth="1.5"
+              strokeLinejoin="round"/>
+          </svg>
+        </div>
+
+        {/* Envelope body content */}
+        <div style={{ padding:"80px 24px 24px", position:"relative" }}>
+          {/* Stamp */}
+          <div style={{
+            position:"absolute", top:76, right:22,
+            width:36, height:44, border:`1.5px solid ${c.border}`,
+            background:"var(--white)", display:"flex", alignItems:"center", justifyContent:"center",
+            fontSize:18, flexDirection:"column", gap:1
+          }}>
+            <span>🌸</span>
+            <div style={{ fontSize:6, color:"var(--text-f)", letterSpacing:"0.04em" }}>REMEMBER</div>
+          </div>
+
+          {/* Address lines */}
+          <div style={{ marginBottom:16 }}>
+            {index === 0 && (
+              <div style={{
+                display:"inline-flex", alignItems:"center", gap:4,
+                background:"var(--brown)", color:"var(--white)", borderRadius:20,
+                padding:"2px 10px", fontSize:9, fontWeight:700, marginBottom:8, letterSpacing:"0.05em"
+              }}>
+                <Ic n="sparkle" s={8} c="var(--white)" />
+                READY TO SEND
+              </div>
+            )}
+            <div style={{ fontFamily:"Lora, serif", fontSize:11, color:"var(--text-s)", fontStyle:"italic", marginBottom:2 }}>To: Ruth &amp; Leo Marsh</div>
+            <div style={{ fontFamily:"Lora, serif", fontSize:11, color:"var(--text-f)", fontStyle:"italic" }}>Burlington, VT</div>
+          </div>
+
+          {/* Month */}
+          <div style={{ fontFamily:"Lora, serif", fontSize:18, fontWeight:600, color:"var(--text)", marginBottom:8 }}>{letter.month}</div>
+          <div style={{ fontSize:12, color:"var(--text-s)", lineHeight:1.65, marginBottom:12 }}>{letter.preview}</div>
+          <div style={{ fontSize:11, color:"var(--brown)", fontWeight:700, display:"flex", alignItems:"center", gap:4 }}>
+            Open letter <Ic n="chevron" s={11} c="var(--brown)" />
+          </div>
+
+          {/* Bottom V fold lines */}
+          <svg width="100%" height="20" viewBox="0 0 300 20" preserveAspectRatio="none"
+            style={{ position:"absolute", bottom:0, left:0, display:"block" }}>
+            <line x1="0" y1="20" x2="150" y2="0" stroke={c.border} strokeWidth="1" opacity="0.6"/>
+            <line x1="300" y1="20" x2="150" y2="0" stroke={c.border} strokeWidth="1" opacity="0.6"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---- FAMILY LETTERS ----
+const FamilyScreen = ({ person }) => {
+  const [open, setOpen] = useState(null);
+  const [animating, setAnimating] = useState(false);
+
+  const openLetter = (letter) => {
+    setOpen(letter);
+    setAnimating(true);
+    setTimeout(() => setAnimating(false), 700);
+  };
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", height:"100%", background:"var(--cream)" }}>
+      {/* Header */}
+      <div style={{
+        background:"var(--pink)", borderBottom:"1.5px solid var(--pink2)",
+        padding:"18px 28px", flexShrink:0,
+        display:"flex", alignItems:"center", justifyContent:"space-between"
+      }}>
+        <div>
+          <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:500, color:"var(--text)" }}>Family Letters</div>
+          <div style={{ fontSize:12, color:"var(--text-s)", marginTop:2 }}>Written from real things Eleanor said. Sent each month.</div>
+        </div>
+        <div style={{ display:"flex", gap:20 }}>
+          {[{ v:"3", l:"sent" },{ v:"2", l:"recipients" },{ v:"May 1", l:"next" }].map((s,i) => (
+            <div key={i} style={{ textAlign:"center" }}>
+              <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:600, color:"var(--text)" }}>{s.v}</div>
+              <div style={{ fontSize:10, color:"var(--text-s)", textTransform:"uppercase", letterSpacing:"0.06em" }}>{s.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Envelopes grid fills remaining space */}
+      <div style={{ flex:1, overflowY:"auto", padding:"32px 32px 24px", display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:24, alignContent:"start" }}>
+        {person.letters.map((letter, i) => (
+          <EnvelopeCard key={i} letter={letter} index={i} onClick={() => openLetter(letter)} />
+        ))}
+        {/* Placeholder upcoming */}
+        <div style={{
+          background:"var(--white)", border:"1.5px dashed var(--tan)",
+          borderRadius:8, padding:"32px 24px",
+          display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+          gap:10, opacity:0.6
+        }}>
+          <div style={{ fontSize:22 }}>✉️</div>
+          <div style={{ fontFamily:"Lora, serif", fontSize:14, color:"var(--text-s)", fontStyle:"italic", textAlign:"center" }}>May letter in progress...</div>
+          <div style={{ fontSize:11, color:"var(--text-f)" }}>Generates May 1</div>
+        </div>
+      </div>
+
+      {/* Letter modal: envelope opening */}
+      {open && (
+        <div onClick={() => setOpen(null)} style={{
+          position:"fixed", inset:0, background:"rgba(58,36,16,0.3)", zIndex:500,
+          display:"flex", alignItems:"center", justifyContent:"center", padding:24
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            width:520, maxHeight:"90vh", display:"flex", flexDirection:"column",
+            position:"relative"
+          }}>
+            {/* Envelope back (stays) */}
+            <div style={{
+              background:"#FFE898", border:"1.5px solid #E8D070",
+              borderRadius:"4px 4px 10px 10px", position:"relative", zIndex:1,
+              boxShadow:"0 32px 80px rgba(58,36,16,0.25)"
+            }}>
+              {/* Flap animates open */}
+              <div style={{ position:"relative", height:0, overflow:"visible", zIndex:3, perspective:"600px" }}>
+                <svg width="100%" height="80" viewBox="0 0 520 80" preserveAspectRatio="none"
+                  className={animating ? "flap-open" : ""}
+                  style={{
+                    position:"absolute", top:-1, left:0, display:"block",
+                    transformOrigin:"top center",
+                    transform: animating ? undefined : "rotateX(-180deg)"
+                  }}>
+                  <polygon points="0,0 520,0 260,72" fill="#FFE898" stroke="#E8D070" strokeWidth="1.5"/>
+                </svg>
+              </div>
+
+              {/* Letter paper slides up from inside */}
+              <div className="letter-rise" style={{
+                background:"var(--white)", margin:"72px 18px 18px",
+                borderRadius:4, overflowY:"auto", maxHeight:"65vh",
+                boxShadow:"0 2px 12px rgba(58,36,16,0.12)",
+                position:"relative", zIndex:2
+              }}>
+                {/* Lined paper lines */}
+                <div style={{
+                  position:"absolute", inset:0, pointerEvents:"none",
+                  backgroundImage:"repeating-linear-gradient(transparent, transparent 27px, #F0E5CE 27px, #F0E5CE 28px)",
+                  backgroundPositionY:"48px", borderRadius:4
+                }}></div>
+
+                <div style={{ padding:"28px 32px 24px", position:"relative" }}>
+                  {/* Doodles at top */}
+                  <Doodles />
+
+                  <div style={{ fontSize:10, color:"var(--text-f)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6, marginTop:8 }}>
+                    {open.month}
+                  </div>
+                  <div style={{ fontFamily:"Lora, serif", fontSize:22, fontWeight:500, color:"var(--text)", marginBottom:20 }}>
+                    A letter from Eleanor
+                  </div>
+                  <div style={{ fontFamily:"Lora, serif", fontSize:14, color:"var(--text)", lineHeight:2, whiteSpace:"pre-line" }}>
+                    {open.full}
+                  </div>
+
+                  {/* Doodle footer */}
+                  <svg width="100%" height="40" viewBox="0 0 400 40" fill="none" style={{ display:"block", marginTop:16 }}>
+                    <path d="M10 20 Q30 10 50 20 Q70 30 90 20 Q110 10 130 20" stroke="#FFCBDB" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+                    <circle cx="200" cy="20" r="4" fill="#FFB3C6" opacity="0.6"/>
+                    <circle cx="212" cy="14" r="3" fill="#FFB3C6" opacity="0.5"/>
+                    <circle cx="224" cy="20" r="4" fill="#FFB3C6" opacity="0.6"/>
+                    <circle cx="212" cy="26" r="3" fill="#FFB3C6" opacity="0.5"/>
+                    <circle cx="212" cy="20" r="4" fill="#FFF3C4"/>
+                    <path d="M270 20 Q290 10 310 20 Q330 30 350 20 Q370 10 390 20" stroke="#C9A47A" strokeWidth="1" fill="none" strokeLinecap="round" opacity="0.5"/>
+                  </svg>
+
+                  <div style={{ display:"flex", gap:10, marginTop:16 }}>
+                    <button style={{
+                      padding:"10px 24px", background:"var(--brown)", color:"var(--white)",
+                      border:"none", borderRadius:7, fontSize:13, cursor:"pointer", fontWeight:600
+                    }}>Send to family</button>
+                    <button onClick={() => setOpen(null)} style={{
+                      padding:"10px 24px", background:"transparent", color:"var(--text-s)",
+                      border:"1.5px solid var(--cream2)", borderRadius:7, fontSize:13, cursor:"pointer"
+                    }}>Close</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ---- LANDING ----
+const LandingScreen = ({ onEnter }) => (
+  <div style={{ height:"100vh", display:"flex", flexDirection:"column", background:"var(--cream)" }}>
+    <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", overflow:"hidden" }}>
+      {/* Left */}
+      <div style={{
+        background:"var(--yellow)", borderRight:"1.5px solid var(--yellow2)",
+        display:"flex", flexDirection:"column", justifyContent:"center",
+        padding:"72px 64px"
+      }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:36 }}>
+          <span className="pulse" style={{ width:10, height:10, borderRadius:"50%", background:"var(--brown)", display:"inline-block" }}></span>
+          <span style={{ fontFamily:"Lora, serif", fontSize:15, color:"var(--text-mid)", fontWeight:600 }}>Remember</span>
+        </div>
+        <div style={{
+          fontFamily:"Lora, serif", fontSize:58, fontWeight:500, color:"var(--text)",
+          lineHeight:1.05, letterSpacing:"-0.03em", marginBottom:20
+        }}>
+          A companion<br/>
+          <span style={{ fontStyle:"italic", color:"var(--brown)" }}>that remembers.</span>
+        </div>
+        <div style={{ fontSize:15, color:"var(--text-mid)", lineHeight:1.8, maxWidth:400, marginBottom:36 }}>
+          No app. No screen. Just a phone call every day that slowly builds something priceless, a real portrait of who this person is.
+        </div>
+        <button onClick={onEnter} style={{
+          display:"inline-flex", alignItems:"center", gap:10, padding:"14px 30px",
+          background:"var(--brown)", color:"var(--white)", border:"none", borderRadius:10,
+          fontSize:14, fontWeight:700, cursor:"pointer", alignSelf:"flex-start",
+          boxShadow:"0 4px 18px rgba(139,100,64,0.35)"
+        }}>
+          <Ic n="heart" s={14} c="var(--white)" />
+          Open Eleanor's profile
+        </button>
+      </div>
+
+      {/* Right */}
+      <div style={{
+        background:"var(--pink)", display:"flex", flexDirection:"column",
+        justifyContent:"center", padding:"64px 52px", gap:26
+      }}>
+        {[
+          { icon:"phone", title:"Zero tech needed",      body:"They just answer a phone call. That is all. Our volunteers do the rest."          },
+          { icon:"book",  title:"A life story, slowly",  body:"Every call adds to a growing journal. After a year, you have something truly rare." },
+          { icon:"alert", title:"Early signals",         body:"Daily contact means subtle cognitive drift is noticed before anyone else does."     },
+          { icon:"mail",  title:"Letters home",          body:"Family receives a monthly letter written from real things their loved one said."     },
+        ].map((c,i) => (
+          <div key={i} style={{ display:"flex", gap:16 }}>
+            <div style={{
+              width:38, height:38, borderRadius:"50%", background:"rgba(255,255,255,0.7)",
+              display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0
+            }}>
+              <Ic n={c.icon} s={16} c="var(--brown)" />
+            </div>
+            <div>
+              <div style={{ fontSize:14, fontWeight:700, color:"var(--text)", marginBottom:4 }}>{c.title}</div>
+              <div style={{ fontSize:13, color:"var(--text-mid)", lineHeight:1.65 }}>{c.body}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Tagline footer */}
+    <div style={{
+      background:"var(--brown)", padding:"18px 48px",
+      display:"flex", alignItems:"center", justifyContent:"center", gap:16
+    }}>
+      <Ic n="star" s={12} c="var(--yellow)" />
+      <span style={{ fontFamily:"Lora, serif", fontStyle:"italic", fontSize:15, color:"var(--yellow)" }}>
+        Every story deserves to be remembered.
+      </span>
+      <Ic n="star" s={12} c="var(--yellow)" />
+    </div>
+  </div>
+);
+
+// ---- ROOT ----
+const App = () => {
+  const [screen, setScreen] = useState("landing");
+  const [active, setActive] = useState("home");
+
+  if (screen==="landing") return <LandingScreen onEnter={() => setScreen("app")} />;
+
+  return (
+    <div style={{ display:"flex", height:"100vh", overflow:"hidden" }}>
+      <Sidebar active={active} setActive={setActive} />
+      <main style={{ flex:1, overflow:"hidden", display:"flex", flexDirection:"column" }}>
+        {active==="home"    && <HomeScreen    person={ELEANOR} setActive={setActive} />}
+        {active==="journal" && <JournalScreen person={ELEANOR} />}
+        {active==="calls"   && <CallsScreen   person={ELEANOR} />}
+        {active==="family"  && <FamilyScreen  person={ELEANOR} />}
+      </main>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
